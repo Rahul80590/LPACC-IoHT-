@@ -1,31 +1,48 @@
-# LPACC-IoHT Reproducibility Repository
+# LPACC 20-node normal scenario: completed data and working code
 
-This repository contains the available LPACC and baseline processing code, clean 20-node/30-seed datasets, seed-01 scalability raw logs, descriptive summaries, and data-driven figure scripts.
+## Completed work
 
-## Reproduce the six figures
+This package contains the data and scripts completed so far for the LPACC IoHT simulation workflow.
 
-```bash
-python3 -m pip install -r requirements.txt
-python3 analysis-scripts/plot_all_six_from_repository_data.py
-```
+Completed dataset:
+- Method: LPACC
+- Network density: 20 nodes
+- Scenario: normal
+- Seeds: 01–30
+- Status: completed and cleaned
+- Metrics extracted: PDR, emergency PDR, end-to-end delay, throughput, packet loss ratio, control overhead, class-wise PDR, class-wise delay, class-wise packet loss, and deadline miss ratio
 
-Generated figures are written to `figures/`.
+Metrics not included:
+- Energy per delivered packet
+- Priority-aware fairness index
+- Network lifetime
 
-## Repository contents
+These are not included because the present logs do not yet record energy traces, per-node service allocation, or node-depletion/lifetime events.
 
-- `analysis-scripts/`: raw-log parser and figure-generation scripts.
-- `scalability-logs/`: seed-01 logs for RPL, GTCCF, OHCA, NGECC, and LPACC at 20, 40, 60, 80, and 100 nodes.
-- `datasets/`: clean 20-node LPACC aggregates, per-seed results, baseline summaries, four-protocol descriptive comparison, and parsed scalability results.
-- `experiments/lpacc-20node-30seed-clean/`: clean processing package, scripts, tables, and data.
-- `figures/`: figures regenerated from repository data/logs.
-- `figures/reference-uploaded/`: exact figure images supplied during repository preparation for visual comparison.
+## Folder contents
 
-## Interpretation limits
+data/
+- LPACC_20_normal_seed01_30_all_runs.csv
+- LPACC_20_normal_seed01_30_summary.csv
+- LPACC_20_normal_seed01_30_class_summary.csv
 
-The 20--100-node scalability results use seed 01 only and are exploratory diagnostics, not repeated-seed scalability evidence. The GTCCF, OHCA-NUM, NGECC-derived, and LPACC mechanism-level summaries reflect protocol-dependent realised loads and must not be interpreted as an equal-offered-load ranking.
+code/
+- fix_delay_from_cooja_log.py
+- extract_log_dynamic.py
+- process_lpacc_seed.sh
+- combine_lpacc_20_seed01_30.py
 
-The legacy uploaded plotting script is preserved only for provenance. Use `plot_all_six_from_repository_data.py` for the data-driven workflow.
+latex/
+- table8_lpacc_20node_30seed_final.tex
+- table9_lpacc_20node_classwise_30seed_final.tex
 
-## Large archives
+## Commands used in workflow
 
-Large raw-result archives are supplied separately as release assets rather than duplicated in the normal source tree.
+For each seed after saving the Cooja log as:
+results/logs/LPACC_20_normal_seedXX.log
+
+Run:
+./process_lpacc_seed.sh XX
+
+For final 30-seed summary:
+python3 combine_lpacc_20_seed01_30.py
