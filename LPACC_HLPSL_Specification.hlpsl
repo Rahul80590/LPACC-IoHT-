@@ -1,0 +1,158 @@
+% ============================================================
+% LPACC_HLPSL_Specification.hlpsl
+% Symbolic AVISPA/HLPSL model for LPACC ECC-authenticated
+% congestion-control message exchange in IoHT networks.
+%
+% Note:
+% ECC arithmetic is abstracted at the symbolic level using
+% public-key encryption and digital-signature primitives.
+% This is standard in HLPSL/AVISPA modelling, where the goal
+% is to verify secrecy, authentication, and replay resistance
+% under the Dolev-Yao intruder model.
+% ============================================================
+
+role medical_sensor(
+    S, P        : agent,
+    KpubS      : public_key,
+    KpubP      : public_key,
+    SND, RCV   : channel(dy)
+)
+played_by S
+def=
+
+  local
+    State      : nat,
+    Ns, Np     : text,
+    Prio       : text,
+    CN         : text,
+    BO         : text,
+    Rate       : text
+
+  init
+    State := 0
+
+  transition
+
+    % Step 1: sensor starts authenticated LPACC participation.
+    % Message 1:
+    % S -> P: { S.P.Ns.Prio.Sign_S(S.P.Ns.Prio) }_KpubP
+    1. State = 0 /\ RCV(start) =|>
+       State' := 1
+       /\ Ns' := new()
+       /\ Prio' := new()
+       /\ SND({S.P.Ns'.Prio'.{S.P.Ns'.Prio'}_inv(KpubS)}_KpubP)
+       /\ witness(S,P,lpacc_sensor_init,Ns')
+
+    % Step 2: sensor receives authenticated congestion feedback.
+    % Message 2:
+    % P -> S: { P.S.Ns.Np.CN.BO.Sign_P(P.S.Ns.Np.CN.BO) }_KpubS
+    2. State = 1 /\
+       RCV({P.S.Ns.Np'.CN'.BO'.{P.S.Ns.Np'.CN'.BO'}_inv(KpubP)}_KpubS) =|>
+       State' := 2
+       /\ request(S,P,lpacc_parent_feedback,Np')
+       /\ Rate' := new()
+       /\ secret(Rate',lpacc_rate_secret,{S,P})
+       /\ SND({S.P.Ns.Np'.Rate'.{S.P.Ns.Np'.Rate'}_inv(KpubS)}_KpubP)
+       /\ witness(S,P,lpacc_rate_update,Rate')
+
+end role
+
+
+role parent_node(
+    P, S        : agent,
+    KpubP      : public_key,
+    KpubS      : public_key,
+    SND, RCV   : channel(dy)
+)
+played_by P
+def=
+
+  local
+    State      : nat,
+    Ns, Np     : text,
+    Prio       : text,
+    CN         : text,
+    BO         : text,
+    Rate       : text
+
+  init
+    State := 0
+
+  transition
+
+    % Step 1: parent receives authenticated sensor request.
+    % Message 1:
+    % S -> P: { S.P.Ns.Prio.Sign_S(S.P.Ns.Prio) }_KpubP
+    1. State = 0 /\
+       RCV({S.P.Ns'.Prio'.{S.P.Ns'.Prio'}_inv(KpubS)}_KpubP) =|>
+       State' := 1
+       /\ request(P,S,lpacc_sensor_init,Ns')
+       /\ Np' := new()
+       /\ CN' := new()
+       /\ BO' := new()
+       /\ secret(CN',lpacc_cn_secret,{S,P})
+       /\ SND({P.S.Ns'.Np'.CN'.BO'.{P.S.Ns'.Np'.CN'.BO'}_inv(KpubP)}_KpubS)
+       /\ witness(P,S,lpacc_parent_feedback,Np')
+
+    % Step 2: parent receives authenticated priority-aware rate update.
+    % Message 3:
+    % S -> P: { S.P.Ns.Np.Rate.Sign_S(S.P.Ns.Np.Rate) }_KpubP
+    2. State = 1 /\
+       RCV({S.P.Ns.Np.Rate'.{S.P.Ns.Np.Rate'}_inv(KpubS)}_KpubP) =|>
+       State' := 2
+       /\ request(P,S,lpacc_rate_update,Rate')
+
+end role
+
+
+role lpacc_session(
+    S, P        : agent,
+    KpubS      : public_key,
+    KpubP      : public_key
+)
+def=
+
+  local
+    SND, RCV   : channel(dy)
+
+  composition
+    medical_sensor(S,P,KpubS,KpubP,SND,RCV)
+    /\ parent_node(P,S,KpubP,KpubS,SND,RCV)
+
+end role
+
+
+role environment()
+def=
+
+  const
+    s, p, i                         : agent,
+    kpubs, kpubp, kpubi             : public_key,
+    lpacc_sensor_init               : protocol_id,
+    lpacc_parent_feedback           : protocol_id,
+    lpacc_rate_update               : protocol_id,
+    lpacc_cn_secret                 : protocol_id,
+    lpacc_rate_secret               : protocol_id
+
+  intruder_knowledge = {
+    s, p, i,
+    kpubs, kpubp, kpubi,
+    inv(kpubi)
+  }
+
+  composition
+    lpacc_session(s,p,kpubs,kpubp)
+
+end role
+
+
+goal
+  secrecy_of lpacc_cn_secret
+  secrecy_of lpacc_rate_secret
+  authentication_on lpacc_sensor_init
+  authentication_on lpacc_parent_feedback
+  authentication_on lpacc_rate_update
+end goal
+
+
+environment()
